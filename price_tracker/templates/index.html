@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PricePulse — Multi-Site Price Tracker</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">₹</div>
+        <div>
+          <h1>PricePulse</h1>
+          <p class="subtitle">Amazon · Flipkart · Bookswagon · Any Store</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="checkAllBtn" class="btn btn-secondary" title="Check all active products now">
+          <span class="btn-icon">↻</span> Check All Now
+        </button>
+        <button id="alertsBtn" class="btn btn-secondary btn-badge-wrap" title="View notifications">
+          <span>🔔 Alerts</span>
+          <span id="unreadBadge" class="badge hidden">0</span>
+        </button>
+        <button id="settingsBtn" class="btn btn-secondary" title="Configure notifications">
+          ⚙ Settings
+        </button>
+        <button id="addProductBtn" class="btn btn-primary">
+          + Track Product
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Summary -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Tracked Products</div>
+        <div class="stat-value" id="statTotal">0</div>
+        <div class="stat-sub" id="statActive">0 active monitors</div>
+      </div>
+      <div class="stat-card accent-green">
+        <div class="stat-label">Goal Price Reached</div>
+        <div class="stat-value" id="statGoals">0</div>
+        <div class="stat-sub">Ready to buy</div>
+      </div>
+      <div class="stat-card accent-blue">
+        <div class="stat-label">Price Drops</div>
+        <div class="stat-value" id="statDrops">0</div>
+        <div class="stat-sub">Below initial price</div>
+      </div>
+      <div class="stat-card accent-amber">
+        <div class="stat-label">Unread Alerts</div>
+        <div class="stat-value" id="statUnread">0</div>
+        <div class="stat-sub">Desktop, email &amp; in-app</div>
+      </div>
+    </section>
+
+    <!-- Toolbar -->
+    <section class="toolbar">
+      <div class="search-wrap">
+        <input id="searchInput" type="search" placeholder="Search tracked products by name or URL..." />
+      </div>
+      <div class="filter-pills" id="filterPills">
+        <button class="pill active" data-filter="all">All</button>
+        <button class="pill" data-filter="goal">Goal Reached</button>
+        <button class="pill" data-filter="drop">Dropped</button>
+        <button class="pill" data-filter="amazon">Amazon</button>
+        <button class="pill" data-filter="flipkart">Flipkart</button>
+        <button class="pill" data-filter="bookswagon">Bookswagon</button>
+      </div>
+    </section>
+
+    <!-- Product List -->
+    <section id="productsContainer" class="products-grid"></section>
+
+    <section id="emptyState" class="empty-state hidden">
+      <div class="empty-icon">📉</div>
+      <h2>No products tracked yet</h2>
+      <p>Paste a product link from Amazon, Flipkart, Bookswagon, or any online store, set your goal price, and PricePulse will watch it in the background.</p>
+      <button id="emptyAddBtn" class="btn btn-primary">+ Track Your First Product</button>
+    </section>
+  </main>
+
+  <!-- Toast Banner -->
+  <div id="uiToast" class="ui-toast hidden"></div>
+
+  <!-- Add / Edit Product Modal -->
+  <div id="productModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="productModalTitle">Track New Product</h2>
+        <button class="icon-close" data-close="productModal">&times;</button>
+      </div>
+      <form id="productForm" class="modal-body">
+        <input type="hidden" id="editProductId" />
+
+        <div class="form-group">
+          <label for="productUrl">Product URL *</label>
+          <div class="input-row">
+            <input id="productUrl" type="url" required placeholder="https://www.amazon.in/dp/... or flipkart.com/... or bookswagon.com/..." />
+            <button type="button" id="previewUrlBtn" class="btn btn-secondary">Auto-Fetch</button>
+          </div>
+          <small class="hint">Supports Amazon, Flipkart, Bookswagon, and most e-commerce stores automatically.</small>
+        </div>
+
+        <div id="previewBox" class="preview-box hidden"></div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="productName">Product Name</label>
+            <input id="productName" type="text" placeholder="Auto-filled if left blank" />
+          </div>
+          <div class="form-group">
+            <label for="targetPrice">Goal Price (Notify when ≤)</label>
+            <input id="targetPrice" type="number" step="0.01" min="0" placeholder="e.g. 999" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="checkInterval">Check Interval</label>
+            <select id="checkInterval">
+              <option value="15">Every 15 minutes</option>
+              <option value="30">Every 30 minutes</option>
+              <option value="60" selected>Every 1 hour</option>
+              <option value="180">Every 3 hours</option>
+              <option value="360">Every 6 hours</option>
+              <option value="720">Every 12 hours</option>
+              <option value="1440">Once a day</option>
+            </select>
+          </div>
+          <div class="form-group" id="manualPriceGroup">
+            <label for="manualPrice">Manual Initial Price (Optional)</label>
+            <input id="manualPrice" type="number" step="0.01" min="0" placeholder="Leave empty to auto-scrape" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="customSelector">Custom CSS or XPath Price Selector (Optional)</label>
+          <input id="customSelector" type="text" placeholder="e.g. .our-price or //span[@id='price']" />
+          <small class="hint">Only needed if a custom store's price isn't detected automatically.</small>
+        </div>
+
+        <div class="checkbox-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="notifyTarget" checked />
+            <span>Notify when goal price is reached</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="notifyDrop" checked />
+            <span>Notify on any price drop</span>
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="productModal">Cancel</button>
+          <button type="submit" id="saveProductBtn" class="btn btn-primary">Save &amp; Start Tracking</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Price History Modal -->
+  <div id="historyModal" class="modal-backdrop hidden">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="historyTitle">Price History</h2>
+          <p id="historySubtitle" class="subtitle"></p>
+        </div>
+        <button class="icon-close" data-close="historyModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="historyStats" class="history-stats"></div>
+        <div id="chartWrap" class="chart-wrap"></div>
+        <div class="history-table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Checked At</th>
+                <th>Price</th>
+                <th>Availability</th>
+              </tr>
+            </thead>
+            <tbody id="historyRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notifications Drawer Modal -->
+  <div id="alertsModal" class="modal-backdrop hidden">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>Notification History</h2>
+        <div class="header-actions">
+          <button id="markAllReadBtn" class="btn btn-secondary btn-sm">Mark All Read</button>
+          <button id="clearAlertsBtn" class="btn btn-secondary btn-sm">Clear</button>
+          <button class="icon-close" data-close="alertsModal">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="alertsList" class="alerts-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>Notification &amp; Tracker Settings</h2>
+        <button class="icon-close" data-close="settingsModal">&times;</button>
+      </div>
+      <form id="settingsForm" class="modal-body">
+        <div class="settings-section">
+          <div class="section-head">
+            <div>
+              <h3>Windows Desktop Toast Notifications</h3>
+              <p class="hint">Shows native Windows 10/11 popup notifications even when the browser tab is closed.</p>
+            </div>
+            <button type="button" id="testToastBtn" class="btn btn-secondary btn-sm">Send Test Toast</button>
+          </div>
+          <label class="checkbox-label">
+            <input type="checkbox" id="toastEnabled" />
+            <span>Enable Windows desktop notifications</span>
+          </label>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-head">
+            <div>
+              <h3>Email Alerts (SMTP)</h3>
+              <p class="hint">Works with Gmail (smtp.gmail.com, port 587, App Password) or any SMTP provider.</p>
+            </div>
+            <button type="button" id="testEmailBtn" class="btn btn-secondary btn-sm">Send Test Email</button>
+          </div>
+
+          <label class="checkbox-label" style="margin-bottom:12px;">
+            <input type="checkbox" id="emailEnabled" />
+            <span>Enable email notifications</span>
+          </label>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="smtpHost">SMTP Host</label>
+              <input id="smtpHost" type="text" placeholder="smtp.gmail.com" />
+            </div>
+            <div class="form-group">
+              <label for="smtpPort">SMTP Port</label>
+              <input id="smtpPort" type="number" placeholder="587" />
+            </div>
+            <div class="form-group">
+              <label for="smtpUser">SMTP Username</label>
+              <input id="smtpUser" type="text" placeholder="you@gmail.com" />
+            </div>
+            <div class="form-group">
+              <label for="smtpPassword">SMTP Password / App Password</label>
+              <input id="smtpPassword" type="password" placeholder="Enter password or leave unchanged" />
+            </div>
+            <div class="form-group">
+              <label for="emailFrom">From Email</label>
+              <input id="emailFrom" type="email" placeholder="you@gmail.com" />
+            </div>
+            <div class="form-group">
+              <label for="emailTo">Send Alerts To</label>
+              <input id="emailTo" type="email" placeholder="recipient@example.com" />
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>Alert Cooldown</h3>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="cooldownMinutes">Minimum Minutes Between Repeat Drop Alerts</label>
+              <input id="cooldownMinutes" type="number" min="5" value="180" />
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="settingsModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
