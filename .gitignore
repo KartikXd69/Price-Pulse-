@@ -1,0 +1,19 @@
+# Local SQLite database (contains tracked URLs and SMTP settings)
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
